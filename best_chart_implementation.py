@@ -60,14 +60,13 @@ class OptimizedChartCreator:
             name='⚪ SMA 2',
             line=dict(
                 color=self.color_palette['sma2'], 
-                width=3,
+                width=2.5,
                 dash='solid'
             ),
             hovertemplate='<b>SMA 2</b><br>' +
-                         'Date: %{x|%Y-%m-%d}<br>' +
-                         'Value: $%{y:,.2f}<br>' +
-                         '<extra></extra>',
-            showlegend=True
+                         'Date: %{x}<br>' +
+                         'Value: $%{y:.2f}<br>' +
+                         '<extra></extra>'
         ))
         
         # 3. SMA 12 Line - Distinct color
@@ -78,14 +77,13 @@ class OptimizedChartCreator:
             name='🔵 SMA 12',
             line=dict(
                 color=self.color_palette['sma12'], 
-                width=3,
+                width=2.5,
                 dash='solid'
             ),
             hovertemplate='<b>SMA 12</b><br>' +
-                         'Date: %{x|%Y-%m-%d}<br>' +
-                         'Value: $%{y:,.2f}<br>' +
-                         '<extra></extra>',
-            showlegend=True
+                         'Date: %{x}<br>' +
+                         'Value: $%{y:.2f}<br>' +
+                         '<extra></extra>'
         ))
         
         # 4. Buy/Sell Signals - Enhanced visibility

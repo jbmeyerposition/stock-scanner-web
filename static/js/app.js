@@ -140,7 +140,7 @@ $(document).ready(function() {
                                 <th>Signal</th>
                                 <th>Price</th>
                                 <th>SMA2</th>
-                                <th>SMA12</th>
+                            <th>SMA12</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -155,7 +155,7 @@ $(document).ready(function() {
                         <td class="${signalClass}">${signal.signal}</td>
                         <td>$${signal.price}</td>
                         <td>$${signal.SMA2}</td>
-                        <td>$${signal.SMA12}</td>
+                                <td>$${signal.SMA12}</td>
                     </tr>
                 `;
             });

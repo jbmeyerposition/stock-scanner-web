@@ -23,10 +23,10 @@ class ChartDesigner:
             data = stock.history(period=period)
             
             # Calculate SMAs
-            data['SMA_2'] = data['Close'].rolling(window=2).mean()
-            data['SMA_12'] = data['Close'].rolling(window=12).mean()
-            
-            # Detect crossovers
+    data['SMA_2'] = data['Close'].rolling(window=2).mean()
+    data['SMA_12'] = data['Close'].rolling(window=12).mean()
+    
+    # Detect crossovers
             signals = self.detect_crossovers(data)
             
             return data, signals
@@ -35,27 +35,37 @@ class ChartDesigner:
             return None, None
     
     def detect_crossovers(self, data):
-        """Detect SMA crossover signals"""
+        """Detect SMA 2 and SMA 12 crossovers"""
         signals = []
-        sma2 = data['SMA_2'].values
-        sma12 = data['SMA_12'].values
         
-        for i in range(1, len(sma2)):
-            if pd.notna(sma2[i]) and pd.notna(sma12[i]) and pd.notna(sma2[i-1]) and pd.notna(sma12[i-1]):
-                # Buy signal: SMA2 crosses above SMA12
-                if sma2[i-1] <= sma12[i-1] and sma2[i] > sma12[i]:
-                    signals.append({
-                        'date': data.index[i],
-                        'price': data['Close'].iloc[i],
-                        'signal': 'BUY'
-                    })
-                # Sell signal: SMA2 crosses below SMA12
-                elif sma2[i-1] >= sma12[i-1] and sma2[i] < sma12[i]:
-                    signals.append({
-                        'date': data.index[i],
-                        'price': data['Close'].iloc[i],
-                        'signal': 'SELL'
-                    })
+        for i in range(1, len(data)):
+            if pd.isna(data['SMA_2'].iloc[i]) or pd.isna(data['SMA_12'].iloc[i]):
+                continue
+                
+            prev_sma2 = data['SMA_2'].iloc[i-1]
+            curr_sma2 = data['SMA_2'].iloc[i]
+            prev_sma12 = data['SMA_12'].iloc[i-1]
+            curr_sma12 = data['SMA_12'].iloc[i]
+            
+            # Buy signal: SMA 2 crosses above SMA 12
+            if prev_sma2 <= prev_sma12 and curr_sma2 > curr_sma12:
+                signals.append({
+                    'type': 'buy',
+                    'date': data.index[i],
+                    'price': data['Close'].iloc[i],
+                    'sma2': curr_sma2,
+                    'sma12': curr_sma12
+                })
+            
+            # Sell signal: SMA 2 crosses below SMA 12
+            elif prev_sma2 >= prev_sma12 and curr_sma2 < curr_sma12:
+                signals.append({
+                    'type': 'sell',
+                    'date': data.index[i],
+                    'price': data['Close'].iloc[i],
+                    'sma2': curr_sma2,
+                    'sma12': curr_sma12
+                })
         
         return signals
     

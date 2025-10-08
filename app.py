@@ -138,267 +138,381 @@ class StockAnalyzer:
         
         return signals
     
+    def get_stock_comprehensive_data(self, symbol):
+        """Get comprehensive stock data including price, SMA, signals, and financial ratios"""
+        try:
+            stock = yf.Ticker(symbol)
+            
+            # Get historical data for SMA calculations
+            data = self.fetch_stock_data(symbol, days=30)
+            if data is None or data.empty:
+                return None
+            
+            # Calculate SMAs
+            sma_2 = self.calculate_sma(data, 2)
+            sma_12 = self.calculate_sma(data, 12)
+            
+            # Get latest values
+            latest_price = round(data['Close'].iloc[-1], 2)
+            latest_sma_2 = round(sma_2.iloc[-1], 2) if not pd.isna(sma_2.iloc[-1]) else 'N/A'
+            latest_sma_12 = round(sma_12.iloc[-1], 2) if not pd.isna(sma_12.iloc[-1]) else 'N/A'
+            
+            # Determine current signal based on latest SMA values
+            current_signal = 'HOLD'
+            if not pd.isna(sma_2.iloc[-1]) and not pd.isna(sma_12.iloc[-1]):
+                if sma_2.iloc[-1] > sma_12.iloc[-1]:
+                    current_signal = 'BUY'
+                else:
+                    current_signal = 'SELL'
+            
+            # Get stock info for financial ratios
+            info = stock.info
+            pe_ratio = info.get('trailingPE', 'N/A')
+            pb_ratio = info.get('priceToBook', 'N/A')
+            
+            # Format ratios
+            if pe_ratio != 'N/A' and pe_ratio is not None:
+                pe_ratio = round(pe_ratio, 2)
+            if pb_ratio != 'N/A' and pb_ratio is not None:
+                pb_ratio = round(pb_ratio, 2)
+            
+            return {
+                'symbol': symbol,
+                'name': info.get('longName', symbol),
+                'price': latest_price,
+                'signal': current_signal,
+                'sma_2': latest_sma_2,
+                'sma_12': latest_sma_12,
+                'pe_ratio': pe_ratio,
+                'pb_ratio': pb_ratio
+            }
+            
+        except Exception as e:
+            print(f"Error getting comprehensive data for {symbol}: {e}")
+            return None
+    
     def create_chart(self, symbol, data, sma2, sma12):
-        """Create an optimized interactive chart with enhanced design"""
-        # Color palette for optimal visual design
+        """Create a professional financial chart with modern design and enhanced visual elements"""
+        # Professional color scheme inspired by Bloomberg Terminal and TradingView
         colors = {
-            'background': '#0F1419',      # Deep space blue
-            'paper': '#1A1F2E',          # Darker blue-gray
-            'grid': 'rgba(99, 179, 237, 0.1)',  # Subtle blue grid
-            'text': '#E6EDF3',           # Light blue-white
-            'accent': '#63B3ED',         # Bright blue accent
-            'stock_price': '#FFD700',    # Gold for stock price
-            'sma2': '#FFFFFF',          # Pure white for SMA 2
-            'sma12': '#00D4FF',         # Cyan blue for SMA 12
-            'buy_signal': '#00FF88',    # Bright green
-            'sell_signal': '#FF4757',   # Bright red
-            'border': '#2D3748'         # Border color
+            'background': 'linear-gradient(135deg, #0f1419 0%, #1a1f2e 100%)',
+            'paper': '#0f1419',          # Dark navy background
+            'grid_major': 'rgba(255, 255, 255, 0.08)',  # Subtle major grid
+            'grid_minor': 'rgba(255, 255, 255, 0.03)',  # Very subtle minor grid
+            'text_primary': '#E8E9EA',   # Light gray text
+            'text_secondary': '#9CA3AF', # Medium gray text
+            'accent': '#3B82F6',         # Professional blue
+            'stock_price': '#F59E0B',    # Professional amber/gold
+            'sma2': '#10B981',          # Professional emerald green
+            'sma12': '#8B5CF6',         # Professional purple
+            'buy_signal': '#059669',     # Dark green
+            'sell_signal': '#DC2626',    # Professional red
+            'border': 'rgba(255, 255, 255, 0.1)',
+            'volume_bg': 'rgba(59, 130, 246, 0.1)'  # Light blue for volume
         }
         
         fig = go.Figure()
         
-        # 1. Stock Price Line - Most prominent
+        # Add volume bars as background (if volume data exists)
+        if 'Volume' in data.columns:
+            # Normalize volume for background display
+            max_price = data['Close'].max()
+            min_price = data['Close'].min()
+            price_range = max_price - min_price
+            volume_normalized = (data['Volume'] / data['Volume'].max()) * (price_range * 0.3) + min_price
+            
+            fig.add_trace(go.Bar(
+                x=data.index,
+                y=volume_normalized,
+                name='Volume',
+                marker=dict(
+                    color=colors['volume_bg'],
+                    opacity=0.3
+                ),
+                yaxis='y2',
+                showlegend=False,
+                hoverinfo='skip'
+            ))
+        
+        # 1. Stock Price Line - Professional styling with gradient effect
         fig.add_trace(go.Scatter(
             x=data.index,
             y=data['Close'],
             mode='lines',
-            name='📈 Stock Price',
+            name='Stock Price',
             line=dict(
                 color=colors['stock_price'], 
-                width=4,
-                shape='spline',  # Smooth curves
+                width=3,
+                shape='spline',
                 smoothing=0.3
             ),
-            hovertemplate='<b>Stock Price</b><br>' +
-                         'Date: %{x|%Y-%m-%d}<br>' +
+            fill='tonexty' if len(fig.data) > 0 else None,
+            fillcolor='rgba(245, 158, 11, 0.1)',
+            hovertemplate='<b>%{fullData.name}</b><br>' +
+                         'Date: %{x|%b %d, %Y}<br>' +
                          'Price: $%{y:,.2f}<br>' +
                          '<extra></extra>',
-            showlegend=True
+            showlegend=True,
+            visible=True
         ))
         
-        # 2. SMA 2 Line - Clean and visible
+        # 2. SMA 2 Line - Fast moving average with professional styling
         fig.add_trace(go.Scatter(
             x=data.index,
             y=sma2,
             mode='lines',
-            name='⚪ SMA 2',
+            name='SMA 2 (Fast)',
             line=dict(
                 color=colors['sma2'], 
-                width=3,
-                dash='solid'
+                width=2,
+                dash='solid',
+                shape='spline',
+                smoothing=0.2
             ),
-            hovertemplate='<b>SMA 2</b><br>' +
-                         'Date: %{x|%Y-%m-%d}<br>' +
+            hovertemplate='<b>SMA 2 (Fast)</b><br>' +
+                         'Date: %{x|%b %d, %Y}<br>' +
                          'Value: $%{y:,.2f}<br>' +
                          '<extra></extra>',
-            showlegend=True
+            showlegend=True,
+            visible=True
         ))
         
-        # 3. SMA 12 Line - Distinct color
+        # 3. SMA 12 Line - Slow moving average with professional styling
         fig.add_trace(go.Scatter(
             x=data.index,
             y=sma12,
             mode='lines',
-            name='🔵 SMA 12',
+            name='SMA 12 (Slow)',
             line=dict(
                 color=colors['sma12'], 
-                width=3,
-                dash='solid'
+                width=2,
+                dash='solid',
+                shape='spline',
+                smoothing=0.2
             ),
-            hovertemplate='<b>SMA 12</b><br>' +
-                         'Date: %{x|%Y-%m-%d}<br>' +
+            hovertemplate='<b>SMA 12 (Slow)</b><br>' +
+                         'Date: %{x|%b %d, %Y}<br>' +
                          'Value: $%{y:,.2f}<br>' +
                          '<extra></extra>',
-            showlegend=True
+            showlegend=True,
+            visible=True
         ))
         
-        # Detect and add buy/sell signals
+        # Detect and add buy/sell signals with enhanced professional styling
         signals = self.detect_crossovers(data, sma2, sma12)
         
-        # 4. Buy/Sell Signals - Enhanced visibility
+        # 4. Buy/Sell Signals - Professional markers with enhanced visibility
         if signals:
             buy_dates = [pd.to_datetime(s['date']) for s in signals if s['signal'] == 'BUY']
             buy_prices = [s['price'] for s in signals if s['signal'] == 'BUY']
             sell_dates = [pd.to_datetime(s['date']) for s in signals if s['signal'] == 'SELL']
             sell_prices = [s['price'] for s in signals if s['signal'] == 'SELL']
             
-            # Buy signals
+            # Buy signals - Professional green arrows
             if buy_dates:
                 fig.add_trace(go.Scatter(
                     x=buy_dates,
                     y=buy_prices,
-                    mode='markers+text',
-                    name='🟢 Buy Signals',
+                    mode='markers',
+                    name='Buy Signals',
                     marker=dict(
                         symbol='triangle-up',
-                        size=20,
+                        size=16,
                         color=colors['buy_signal'],
-                        line=dict(width=3, color='white'),
+                        line=dict(width=2, color=colors['text_primary']),
                         opacity=0.9
                     ),
-                    text=['B'] * len(buy_dates),
-                    textposition='middle center',
-                    textfont=dict(
-                        size=14,
-                        color='black',
-                        family='Arial Black'
-                    ),
                     hovertemplate='<b>🚀 BUY SIGNAL</b><br>' +
-                                 'Date: %{x|%Y-%m-%d}<br>' +
+                                 'Date: %{x|%b %d, %Y}<br>' +
                                  'Price: $%{y:,.2f}<br>' +
                                  'Signal: SMA 2 crosses above SMA 12<br>' +
                                  '<extra></extra>',
                     showlegend=True
                 ))
             
-            # Sell signals
+            # Sell signals - Professional red arrows
             if sell_dates:
                 fig.add_trace(go.Scatter(
                     x=sell_dates,
                     y=sell_prices,
-                    mode='markers+text',
-                    name='🔴 Sell Signals',
+                    mode='markers',
+                    name='Sell Signals',
                     marker=dict(
                         symbol='triangle-down',
-                        size=20,
+                        size=16,
                         color=colors['sell_signal'],
-                        line=dict(width=3, color='white'),
+                        line=dict(width=2, color=colors['text_primary']),
                         opacity=0.9
                     ),
-                    text=['S'] * len(sell_dates),
-                    textposition='middle center',
-                    textfont=dict(
-                        size=14,
-                        color='white',
-                        family='Arial Black'
-                    ),
                     hovertemplate='<b>📉 SELL SIGNAL</b><br>' +
-                                 'Date: %{x|%Y-%m-%d}<br>' +
+                                 'Date: %{x|%b %d, %Y}<br>' +
                                  'Price: $%{y:,.2f}<br>' +
                                  'Signal: SMA 2 crosses below SMA 12<br>' +
                                  '<extra></extra>',
                     showlegend=True
                 ))
         
-        # 5. Optimized Layout Design
+        # 5. Professional Layout Design with modern styling
         fig.update_layout(
-            # Title
+            # Title with professional styling
             title=dict(
-                text=f'🚀 {symbol} | Advanced Technical Analysis Dashboard',
+                text=f'{symbol} | SMA 2/12 Crossover Analysis',
                 font=dict(
-                    size=24, 
-                    color=colors['text'], 
-                    family='Segoe UI'
+                    size=28, 
+                    color=colors['text_primary'], 
+                    family='Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                    weight='bold'
                 ),
                 x=0.5,
                 xanchor='center',
-                pad=dict(t=20)
+                pad=dict(t=30, b=20)
             ),
             
-            # Background colors
-            plot_bgcolor=colors['background'],
+            # Professional background with gradient effect
+            plot_bgcolor=colors['paper'],
             paper_bgcolor=colors['paper'],
             
-            # Font
+            # Typography
             font=dict(
-                color=colors['text'], 
-                family='Segoe UI',
-                size=12
+                color=colors['text_secondary'], 
+                family='Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
+                size=13
             ),
             
-            # Dimensions
-            height=800,
-            width=1200,
+            # Responsive design
+            autosize=True,
+            height=600,
             
-            # X-axis
+            # Professional X-axis styling
             xaxis=dict(
                 title=dict(
-                    text='📅 Trading Timeline',
-                    font=dict(size=16, color=colors['accent'])
+                    text='Trading Timeline',
+                    font=dict(size=16, color=colors['text_primary'], weight=600)
                 ),
-                gridcolor=colors['grid'],
+                gridcolor=colors['grid_major'],
+                gridwidth=1,
                 showgrid=True,
                 zeroline=False,
                 linecolor=colors['border'],
-                tickformat='%Y-%m-%d',
+                linewidth=1,
+                tickformat='%b %Y',
+                tickfont=dict(size=12, color=colors['text_secondary']),
                 rangeslider=dict(visible=False),
                 type='date',
                 showspikes=True,
                 spikecolor=colors['accent'],
                 spikesnap="cursor",
                 spikemode="across",
-                spikethickness=2,
-                spikedash="dot"
+                spikethickness=1,
+                spikedash="solid",
+                mirror=True,
+                rangeselector=dict(
+                    buttons=list([
+                        dict(count=7, label="7D", step="day", stepmode="backward"),
+                        dict(count=30, label="1M", step="day", stepmode="backward"),
+                        dict(count=90, label="3M", step="day", stepmode="backward"),
+                        dict(count=180, label="6M", step="day", stepmode="backward"),
+                        dict(count=365, label="1Y", step="day", stepmode="backward"),
+                        dict(step="all", label="All")
+                    ]),
+                    bgcolor=colors['paper'],
+                    bordercolor=colors['border'],
+                    borderwidth=1,
+                    font=dict(color=colors['text_secondary'], size=11),
+                    x=0,
+                    y=1.02,
+                    xanchor='left',
+                    yanchor='bottom'
+                )
             ),
             
-            # Y-axis
+            # Professional Y-axis styling
             yaxis=dict(
                 title=dict(
-                    text='💰 Price (USD)',
-                    font=dict(size=16, color=colors['accent'])
+                    text='Price (USD)',
+                    font=dict(size=16, color=colors['text_primary'], weight=600)
                 ),
-                gridcolor=colors['grid'],
+                gridcolor=colors['grid_major'],
+                gridwidth=1,
                 showgrid=True,
                 zeroline=False,
                 linecolor=colors['border'],
+                linewidth=1,
                 tickformat='$,.2f',
+                tickfont=dict(size=12, color=colors['text_secondary']),
                 fixedrange=False,
                 showspikes=True,
                 spikecolor=colors['accent'],
                 spikesnap="cursor",
                 spikemode="across",
-                spikethickness=2,
-                spikedash="dot"
+                spikethickness=1,
+                spikedash="solid",
+                mirror=True,
+                side='left'
             ),
             
-            # Legend
+            # Volume axis (if volume data exists)
+            yaxis2=dict(
+                overlaying='y',
+                side='right',
+                showgrid=False,
+                showticklabels=False,
+                range=[0, data['Close'].max() * 0.5] if 'Volume' in data.columns else None
+            ),
+            
+            # Professional legend styling
             legend=dict(
-                bgcolor='rgba(26, 31, 46, 0.95)',
+                bgcolor='rgba(15, 20, 25, 0.95)',
                 bordercolor=colors['border'],
-                borderwidth=2,
-                font=dict(size=14, color=colors['text']),
-                orientation='v',
-                x=1.02,
-                y=1,
-                xanchor='left',
-                yanchor='top'
+                borderwidth=1,
+                font=dict(size=13, color=colors['text_primary']),
+                orientation='h',
+                x=0.5,
+                y=-0.12,
+                xanchor='center',
+                yanchor='top',
+                itemsizing='constant',
+                itemwidth=30
             ),
             
-            # Interaction
-            dragmode='zoom',
+            # Enhanced interactivity
+            dragmode='pan',
             hovermode='x unified',
             
-            # Margins
-            margin=dict(l=80, r=180, t=100, b=80),
+            # Professional margins
+            margin=dict(l=80, r=80, t=100, b=120),
             
-            # Annotations for better UX
+            # Remove default annotations and add professional watermark
             annotations=[
                 dict(
-                    text="💡 Tip: Use mouse wheel to zoom, drag to pan",
+                    text="Professional Trading Analysis",
                     showarrow=False,
                     xref="paper", yref="paper",
-                    x=0.02, y=0.98,
-                    xanchor="left", yanchor="top",
-                    font=dict(size=11, color=colors['accent']),
-                    bgcolor="rgba(26, 31, 46, 0.8)",
-                    bordercolor=colors['border'],
-                    borderwidth=1
+                    x=0.99, y=0.01,
+                    xanchor="right", yanchor="bottom",
+                    font=dict(size=10, color=colors['text_secondary'], style='italic'),
+                    opacity=0.6
                 )
-            ]
+            ],
+            
+            # Professional styling enhancements
+            separators=".,",
+            showlegend=True
         )
         
-        # Enhanced Hover Labels
+        # Enhanced hover styling with professional appearance
         fig.update_traces(
             hoverlabel=dict(
-                bgcolor='rgba(26, 31, 46, 0.95)',
+                bgcolor='rgba(15, 20, 25, 0.95)',
                 bordercolor=colors['accent'],
                 font_size=13,
-                font_family="Segoe UI",
-                font_color=colors['text']
+                font_family="Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+                font_color=colors['text_primary'],
+                align='left'
             )
         )
         
-        return json.dumps(fig, cls=plotly.utils.PlotlyJSONEncoder)
+        return fig.to_html(include_plotlyjs=True, div_id="chart")
     
     def analyze_stock(self, symbol, days=90):
         """Analyze a single stock"""
@@ -407,7 +521,7 @@ class StockAnalyzer:
         if data is None or data.empty:
             return {'symbol': symbol, 'error': f'No data available for {symbol}'}
         
-        # Calculate SMAs
+        # Calculate SMAs - Changed to SMA 2 and SMA 12
         sma2 = self.calculate_sma(data, 2)
         sma12 = self.calculate_sma(data, 12)
         
@@ -454,12 +568,16 @@ class StockAnalyzer:
 # Initialize analyzer
 analyzer = StockAnalyzer()
 
+# Global variable to track user-scanned stocks
+user_scanned_stocks = []
+
 @app.route('/')
 def index():
     return render_template('index.html')
 
 @app.route('/analyze', methods=['POST'])
 def analyze():
+    global user_scanned_stocks
     try:
         data = request.get_json()
         symbols_input = data.get('symbols', '').strip()
@@ -482,6 +600,9 @@ def analyze():
         
         if not symbols:
             return jsonify({'error': 'No symbols provided'}), 400
+        
+        # Update the global list of user-scanned stocks
+        user_scanned_stocks = symbols
         
         results = []
         for symbol in symbols:
@@ -534,6 +655,32 @@ def get_market_symbols(market):
             return jsonify({'error': 'Invalid market type'}), 400
         
         return jsonify({'symbols': symbols})
+        
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/stock_table')
+def stock_table():
+    """Route to display comprehensive stock data table"""
+    global user_scanned_stocks
+    try:
+        # Use user-scanned stocks if available, otherwise fall back to popular stocks
+        if user_scanned_stocks:
+            stocks_to_analyze = user_scanned_stocks
+        else:
+            # Fallback to popular stocks if no user analysis has been done yet
+            stocks_to_analyze = [
+                "AAPL", "MSFT", "GOOGL", "AMZN", "META", "TSLA", "NVDA", "JPM", "JNJ", "V",
+                "PG", "UNH", "HD", "MA", "DIS", "BAC", "XOM", "VZ", "KO", "PFE"
+            ]
+        
+        stock_data = []
+        for symbol in stocks_to_analyze:
+            data = analyzer.get_stock_comprehensive_data(symbol)
+            if data:
+                stock_data.append(data)
+        
+        return jsonify(stock_data)
         
     except Exception as e:
         return jsonify({'error': str(e)}), 500

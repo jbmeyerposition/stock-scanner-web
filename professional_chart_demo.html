@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Professional Stock Chart Demo</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0d1117 0%, #161b22 100%);
+            margin: 0;
+            padding: 20px;
+            color: #f0f6fc;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: rgba(22, 27, 34, 0.8);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        }
+        h1 {
+            text-align: center;
+            color: #58a6ff;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+        }
+        .chart-container {
+            background: #0d1117;
+            border-radius: 8px;
+            padding: 10px;
+            border: 1px solid #30363d;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚀 Professional Stock Chart - New Design</h1>
+        <div class="chart-container">
+            <div id="chart"></div>
+        </div>
+    </div>
+
+    <script>
+        // Sample data for demonstration
+        const dates = [];
+        const prices = [];
+        const sma2 = [];
+        const sma12 = [];
+        const volume = [];
+        
+        // Generate sample data for the last 90 days
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - 90);
+        
+        let basePrice = 150;
+        for (let i = 0; i < 90; i++) {
+            const date = new Date(startDate);
+            date.setDate(date.getDate() + i);
+            dates.push(date.toISOString().split('T')[0]);
+            
+            // Generate realistic price movement
+            basePrice += (Math.random() - 0.5) * 5;
+            prices.push(basePrice);
+            
+            // Generate volume data
+            volume.push(Math.random() * 1000000 + 500000);
+            
+            // Calculate simple moving averages
+            if (i >= 1) {
+                sma2.push((prices[i] + prices[i-1]) / 2);
+            } else {
+                sma2.push(prices[i]);
+            }
+            
+            if (i >= 11) {
+                const sum = prices.slice(i-11, i+1).reduce((a, b) => a + b, 0);
+                sma12.push(sum / 12);
+            } else {
+                sma12.push(prices[i]);
+            }
+        }
+        
+        // Professional color scheme
+        const colors = {
+            primary: '#58a6ff',
+            secondary: '#f85149',
+            success: '#3fb950',
+            warning: '#d29922',
+            accent: '#a5a5a5',
+            background: '#0d1117',
+            surface: '#161b22',
+            border: '#30363d',
+            text: '#f0f6fc'
+        };
+        
+        // Create professional chart
+        const traces = [
+            // Volume bars (background)
+            {
+                x: dates,
+                y: volume.map(v => v / 10000), // Scale down for background
+                type: 'bar',
+                name: 'Volume',
+                yaxis: 'y2',
+                marker: {
+                    color: 'rgba(88, 166, 255, 0.1)',
+                    line: { width: 0 }
+                },
+                hovertemplate: '<b>Volume</b><br>%{y:.0f}K<br><extra></extra>',
+                showlegend: false
+            },
+            // Stock Price
+            {
+                x: dates,
+                y: prices,
+                type: 'scatter',
+                mode: 'lines',
+                name: 'Stock Price',
+                line: {
+                    color: colors.primary,
+                    width: 3,
+                    shape: 'spline'
+                },
+                hovertemplate: '<b>%{fullData.name}</b><br>Price: $%{y:.2f}<br>Date: %{x}<br><extra></extra>'
+            },
+            // SMA 2
+            {
+                x: dates,
+                y: sma2,
+                type: 'scatter',
+                mode: 'lines',
+                name: 'SMA 2',
+                line: {
+                    color: colors.success,
+                    width: 2,
+                    shape: 'spline'
+                },
+                hovertemplate: '<b>%{fullData.name}</b><br>Value: $%{y:.2f}<br>Date: %{x}<br><extra></extra>'
+            },
+            // SMA 12
+            {
+                x: dates,
+                y: sma12,
+                type: 'scatter',
+                mode: 'lines',
+                name: 'SMA 12',
+                line: {
+                    color: colors.secondary,
+                    width: 2,
+                    shape: 'spline'
+                },
+                hovertemplate: '<b>%{fullData.name}</b><br>Value: $%{y:.2f}<br>Date: %{x}<br><extra></extra>'
+            }
+        ];
+        
+        // Add some buy/sell signals
+        const buySignals = { x: [], y: [] };
+        const sellSignals = { x: [], y: [] };
+        
+        for (let i = 10; i < dates.length - 10; i++) {
+            if (sma2[i] > sma12[i] && sma2[i-1] <= sma12[i-1]) {
+                buySignals.x.push(dates[i]);
+                buySignals.y.push(prices[i]);
+            }
+            if (sma2[i] < sma12[i] && sma2[i-1] >= sma12[i-1]) {
+                sellSignals.x.push(dates[i]);
+                sellSignals.y.push(prices[i]);
+            }
+        }
+        
+        // Add buy signals
+        if (buySignals.x.length > 0) {
+            traces.push({
+                x: buySignals.x,
+                y: buySignals.y,
+                type: 'scatter',
+                mode: 'markers',
+                name: 'Buy Signals',
+                marker: {
+                    symbol: 'triangle-up',
+                    size: 15,
+                    color: colors.success,
+                    line: { color: '#ffffff', width: 2 }
+                },
+                hovertemplate: '<b>🟢 BUY SIGNAL</b><br>Price: $%{y:.2f}<br>Date: %{x}<br><extra></extra>'
+            });
+        }
+        
+        // Add sell signals
+        if (sellSignals.x.length > 0) {
+            traces.push({
+                x: sellSignals.x,
+                y: sellSignals.y,
+                type: 'scatter',
+                mode: 'markers',
+                name: 'Sell Signals',
+                marker: {
+                    symbol: 'triangle-down',
+                    size: 15,
+                    color: colors.secondary,
+                    line: { color: '#ffffff', width: 2 }
+                },
+                hovertemplate: '<b>🔴 SELL SIGNAL</b><br>Price: $%{y:.2f}<br>Date: %{x}<br><extra></extra>'
+            });
+        }
+        
+        // Professional layout
+        const layout = {
+            title: {
+                text: '📈 DEMO | SMA 2/12 Crossover Analysis',
+                font: { 
+                    family: 'Segoe UI, sans-serif',
+                    size: 24,
+                    color: colors.text
+                },
+                x: 0.5,
+                xanchor: 'center',
+                pad: { t: 20 }
+            },
+            
+            // Dark professional background
+            plot_bgcolor: colors.background,
+            paper_bgcolor: colors.surface,
+            
+            // Typography
+            font: {
+                family: 'Segoe UI, Roboto, sans-serif',
+                size: 12,
+                color: colors.text
+            },
+            
+            // Responsive design
+            autosize: true,
+            
+            // Professional X-axis
+            xaxis: {
+                title: {
+                    text: 'Trading Timeline',
+                    font: { size: 14, color: colors.accent }
+                },
+                gridcolor: 'rgba(48, 54, 61, 0.5)',
+                gridwidth: 1,
+                tickfont: { color: colors.accent },
+                linecolor: colors.border,
+                mirror: true,
+                rangeselector: {
+                    buttons: [
+                        { count: 7, label: '7D', step: 'day', stepmode: 'backward' },
+                        { count: 30, label: '30D', step: 'day', stepmode: 'backward' },
+                        { count: 90, label: '3M', step: 'day', stepmode: 'backward' },
+                        { step: 'all' }
+                    ],
+                    bgcolor: 'rgba(22, 27, 34, 0.8)',
+                    bordercolor: colors.border,
+                    font: { color: colors.text }
+                },
+                rangeslider: { visible: false }
+            },
+            
+            // Professional Y-axis (Price)
+            yaxis: {
+                title: {
+                    text: 'Price ($USD)',
+                    font: { size: 14, color: colors.accent }
+                },
+                gridcolor: 'rgba(48, 54, 61, 0.5)',
+                gridwidth: 1,
+                tickfont: { color: colors.accent },
+                linecolor: colors.border,
+                mirror: true,
+                tickformat: '$,.2f',
+                side: 'left'
+            },
+            
+            // Volume axis
+            yaxis2: {
+                title: {
+                    text: 'Volume (K)',
+                    font: { size: 12, color: colors.accent }
+                },
+                overlaying: 'y',
+                side: 'right',
+                showgrid: false,
+                tickfont: { color: colors.accent, size: 10 },
+                linecolor: colors.border
+            },
+            
+            // Professional legend
+            legend: {
+                orientation: 'h',
+                x: 0.5,
+                xanchor: 'center',
+                y: -0.15,
+                bgcolor: 'rgba(22, 27, 34, 0.9)',
+                bordercolor: colors.border,
+                borderwidth: 1,
+                font: { color: colors.text, size: 11 }
+            },
+            
+            // Enhanced interactivity
+            dragmode: 'pan',
+            hovermode: 'x unified',
+            
+            // Responsive margins
+            margin: { l: 60, r: 60, t: 80, b: 120 },
+            
+            // Annotations
+            annotations: [
+                {
+                    text: "💡 Tip: Drag to pan, pinch to zoom",
+                    showarrow: false,
+                    xref: "paper", yref: "paper",
+                    x: 0.02, y: 0.98,
+                    xanchor: "left", yanchor: "top",
+                    font: { size: 10, color: colors.accent },
+                    bgcolor: "rgba(22, 27, 34, 0.9)",
+                    bordercolor: colors.border,
+                    borderwidth: 1
+                }
+            ]
+        };
+        
+        // Enhanced hover styling
+        const config = {
+            responsive: true,
+            displayModeBar: true,
+            modeBarButtonsToRemove: ['lasso2d', 'select2d'],
+            displaylogo: false,
+            toImageButtonOptions: {
+                format: 'png',
+                filename: 'professional_stock_chart',
+                height: 600,
+                width: 1000,
+                scale: 2
+            }
+        };
+        
+        // Create the chart
+        Plotly.newPlot('chart', traces, layout, config);
+        
+        // Update hover labels
+        document.getElementById('chart').on('plotly_hover', function(data) {
+            const update = {
+                'hoverlabel.bgcolor': 'rgba(22, 27, 34, 0.95)',
+                'hoverlabel.bordercolor': colors.accent,
+                'hoverlabel.font.size': 12,
+                'hoverlabel.font.family': 'Segoe UI',
+                'hoverlabel.font.color': colors.text
+            };
+            Plotly.restyle('chart', update);
+        });
+    </script>
+</body>
+</html>
