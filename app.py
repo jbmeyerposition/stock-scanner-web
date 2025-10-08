@@ -139,44 +139,263 @@ class StockAnalyzer:
         return signals
     
     def create_chart(self, symbol, data, sma2, sma12):
-        """Create Plotly chart for stock data"""
+        """Create an optimized interactive chart with enhanced design"""
+        # Color palette for optimal visual design
+        colors = {
+            'background': '#0F1419',      # Deep space blue
+            'paper': '#1A1F2E',          # Darker blue-gray
+            'grid': 'rgba(99, 179, 237, 0.1)',  # Subtle blue grid
+            'text': '#E6EDF3',           # Light blue-white
+            'accent': '#63B3ED',         # Bright blue accent
+            'stock_price': '#FFD700',    # Gold for stock price
+            'sma2': '#FFFFFF',          # Pure white for SMA 2
+            'sma12': '#00D4FF',         # Cyan blue for SMA 12
+            'buy_signal': '#00FF88',    # Bright green
+            'sell_signal': '#FF4757',   # Bright red
+            'border': '#2D3748'         # Border color
+        }
+        
         fig = go.Figure()
         
-        # Add candlestick chart
-        fig.add_trace(go.Candlestick(
+        # 1. Stock Price Line - Most prominent
+        fig.add_trace(go.Scatter(
             x=data.index,
-            open=data['Open'],
-            high=data['High'],
-            low=data['Low'],
-            close=data['Close'],
-            name='Price'
+            y=data['Close'],
+            mode='lines',
+            name='📈 Stock Price',
+            line=dict(
+                color=colors['stock_price'], 
+                width=4,
+                shape='spline',  # Smooth curves
+                smoothing=0.3
+            ),
+            hovertemplate='<b>Stock Price</b><br>' +
+                         'Date: %{x|%Y-%m-%d}<br>' +
+                         'Price: $%{y:,.2f}<br>' +
+                         '<extra></extra>',
+            showlegend=True
         ))
         
-        # Add SMA lines
+        # 2. SMA 2 Line - Clean and visible
         fig.add_trace(go.Scatter(
             x=data.index,
             y=sma2,
             mode='lines',
-            name='SMA 2',
-            line=dict(color='blue', width=1.5)
+            name='⚪ SMA 2',
+            line=dict(
+                color=colors['sma2'], 
+                width=3,
+                dash='solid'
+            ),
+            hovertemplate='<b>SMA 2</b><br>' +
+                         'Date: %{x|%Y-%m-%d}<br>' +
+                         'Value: $%{y:,.2f}<br>' +
+                         '<extra></extra>',
+            showlegend=True
         ))
         
+        # 3. SMA 12 Line - Distinct color
         fig.add_trace(go.Scatter(
             x=data.index,
             y=sma12,
             mode='lines',
-            name='SMA 12',
-            line=dict(color='red', width=1.5)
+            name='🔵 SMA 12',
+            line=dict(
+                color=colors['sma12'], 
+                width=3,
+                dash='solid'
+            ),
+            hovertemplate='<b>SMA 12</b><br>' +
+                         'Date: %{x|%Y-%m-%d}<br>' +
+                         'Value: $%{y:,.2f}<br>' +
+                         '<extra></extra>',
+            showlegend=True
         ))
         
-        # Update layout for dark theme
+        # Detect and add buy/sell signals
+        signals = self.detect_crossovers(data, sma2, sma12)
+        
+        # 4. Buy/Sell Signals - Enhanced visibility
+        if signals:
+            buy_dates = [pd.to_datetime(s['date']) for s in signals if s['signal'] == 'BUY']
+            buy_prices = [s['price'] for s in signals if s['signal'] == 'BUY']
+            sell_dates = [pd.to_datetime(s['date']) for s in signals if s['signal'] == 'SELL']
+            sell_prices = [s['price'] for s in signals if s['signal'] == 'SELL']
+            
+            # Buy signals
+            if buy_dates:
+                fig.add_trace(go.Scatter(
+                    x=buy_dates,
+                    y=buy_prices,
+                    mode='markers+text',
+                    name='🟢 Buy Signals',
+                    marker=dict(
+                        symbol='triangle-up',
+                        size=20,
+                        color=colors['buy_signal'],
+                        line=dict(width=3, color='white'),
+                        opacity=0.9
+                    ),
+                    text=['B'] * len(buy_dates),
+                    textposition='middle center',
+                    textfont=dict(
+                        size=14,
+                        color='black',
+                        family='Arial Black'
+                    ),
+                    hovertemplate='<b>🚀 BUY SIGNAL</b><br>' +
+                                 'Date: %{x|%Y-%m-%d}<br>' +
+                                 'Price: $%{y:,.2f}<br>' +
+                                 'Signal: SMA 2 crosses above SMA 12<br>' +
+                                 '<extra></extra>',
+                    showlegend=True
+                ))
+            
+            # Sell signals
+            if sell_dates:
+                fig.add_trace(go.Scatter(
+                    x=sell_dates,
+                    y=sell_prices,
+                    mode='markers+text',
+                    name='🔴 Sell Signals',
+                    marker=dict(
+                        symbol='triangle-down',
+                        size=20,
+                        color=colors['sell_signal'],
+                        line=dict(width=3, color='white'),
+                        opacity=0.9
+                    ),
+                    text=['S'] * len(sell_dates),
+                    textposition='middle center',
+                    textfont=dict(
+                        size=14,
+                        color='white',
+                        family='Arial Black'
+                    ),
+                    hovertemplate='<b>📉 SELL SIGNAL</b><br>' +
+                                 'Date: %{x|%Y-%m-%d}<br>' +
+                                 'Price: $%{y:,.2f}<br>' +
+                                 'Signal: SMA 2 crosses below SMA 12<br>' +
+                                 '<extra></extra>',
+                    showlegend=True
+                ))
+        
+        # 5. Optimized Layout Design
         fig.update_layout(
-            title=f'{symbol} Stock Analysis',
-            xaxis_title='Date',
-            yaxis_title='Price ($)',
-            height=500,
-            template='plotly_dark',
-            showlegend=True
+            # Title
+            title=dict(
+                text=f'🚀 {symbol} | Advanced Technical Analysis Dashboard',
+                font=dict(
+                    size=24, 
+                    color=colors['text'], 
+                    family='Segoe UI'
+                ),
+                x=0.5,
+                xanchor='center',
+                pad=dict(t=20)
+            ),
+            
+            # Background colors
+            plot_bgcolor=colors['background'],
+            paper_bgcolor=colors['paper'],
+            
+            # Font
+            font=dict(
+                color=colors['text'], 
+                family='Segoe UI',
+                size=12
+            ),
+            
+            # Dimensions
+            height=800,
+            width=1200,
+            
+            # X-axis
+            xaxis=dict(
+                title=dict(
+                    text='📅 Trading Timeline',
+                    font=dict(size=16, color=colors['accent'])
+                ),
+                gridcolor=colors['grid'],
+                showgrid=True,
+                zeroline=False,
+                linecolor=colors['border'],
+                tickformat='%Y-%m-%d',
+                rangeslider=dict(visible=False),
+                type='date',
+                showspikes=True,
+                spikecolor=colors['accent'],
+                spikesnap="cursor",
+                spikemode="across",
+                spikethickness=2,
+                spikedash="dot"
+            ),
+            
+            # Y-axis
+            yaxis=dict(
+                title=dict(
+                    text='💰 Price (USD)',
+                    font=dict(size=16, color=colors['accent'])
+                ),
+                gridcolor=colors['grid'],
+                showgrid=True,
+                zeroline=False,
+                linecolor=colors['border'],
+                tickformat='$,.2f',
+                fixedrange=False,
+                showspikes=True,
+                spikecolor=colors['accent'],
+                spikesnap="cursor",
+                spikemode="across",
+                spikethickness=2,
+                spikedash="dot"
+            ),
+            
+            # Legend
+            legend=dict(
+                bgcolor='rgba(26, 31, 46, 0.95)',
+                bordercolor=colors['border'],
+                borderwidth=2,
+                font=dict(size=14, color=colors['text']),
+                orientation='v',
+                x=1.02,
+                y=1,
+                xanchor='left',
+                yanchor='top'
+            ),
+            
+            # Interaction
+            dragmode='zoom',
+            hovermode='x unified',
+            
+            # Margins
+            margin=dict(l=80, r=180, t=100, b=80),
+            
+            # Annotations for better UX
+            annotations=[
+                dict(
+                    text="💡 Tip: Use mouse wheel to zoom, drag to pan",
+                    showarrow=False,
+                    xref="paper", yref="paper",
+                    x=0.02, y=0.98,
+                    xanchor="left", yanchor="top",
+                    font=dict(size=11, color=colors['accent']),
+                    bgcolor="rgba(26, 31, 46, 0.8)",
+                    bordercolor=colors['border'],
+                    borderwidth=1
+                )
+            ]
+        )
+        
+        # Enhanced Hover Labels
+        fig.update_traces(
+            hoverlabel=dict(
+                bgcolor='rgba(26, 31, 46, 0.95)',
+                bordercolor=colors['accent'],
+                font_size=13,
+                font_family="Segoe UI",
+                font_color=colors['text']
+            )
         )
         
         return json.dumps(fig, cls=plotly.utils.PlotlyJSONEncoder)
