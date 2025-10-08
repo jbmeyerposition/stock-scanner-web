@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Stock Scanner - SMA Crossover Detector</title>
+    
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    
+    <!-- Plotly.js -->
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    
+    <!-- jQuery -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    
+    <style>
+        /* Dark Theme Styles for Stock Scanner Web App */
+        body {
+            background-color: #212529;
+            color: #e9ecef;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .container {
+            max-width: 1200px;
+        }
+        
+        header {
+            padding: 20px 0;
+            background-color: #343a40;
+        }
+        
+        header h1 {
+            color: #0d6efd;
+            font-weight: 600;
+        }
+        
+        .card {
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            margin-bottom: 25px;
+            background-color: #2c3034;
+            border-color: #495057;
+        }
+        
+        .card-header {
+            border-radius: 10px 10px 0 0 !important;
+            background-color: #343a40 !important;
+            border-color: #495057;
+        }
+        
+        .card-body {
+            background-color: #2c3034;
+            color: #e9ecef;
+        }
+        
+        .btn-primary {
+            padding: 10px 20px;
+            font-weight: 500;
+            background-color: #0d6efd;
+        }
+        
+        .form-control, .input-group-text {
+            background-color: #343a40;
+            border-color: #495057;
+            color: #e9ecef;
+        }
+        
+        .form-control:focus {
+            background-color: #343a40;
+            color: #e9ecef;
+            border-color: #0d6efd;
+            box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+        }
+        
+        .form-text {
+            color: #adb5bd;
+        }
+        
+        /* Results styling */
+        .signal-buy {
+            color: #25c97a;
+            font-weight: bold;
+        }
+        
+        .signal-sell {
+            color: #e05260;
+            font-weight: bold;
+        }
+        
+        .chart-container {
+            height: 500px;
+            margin-top: 20px;
+            margin-bottom: 30px;
+            background-color: #2c3034;
+        }
+        
+        .accordion-button {
+            background-color: #343a40;
+            color: #e9ecef;
+        }
+        
+        .accordion-button:not(.collapsed) {
+            background-color: #3d4349;
+            color: #0d6efd;
+        }
+        
+        .accordion-button:focus {
+            box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.25);
+        }
+        
+        .accordion-item {
+            background-color: #2c3034;
+            border-color: #495057;
+        }
+        
+        .signal-table {
+            margin-top: 15px;
+            color: #e9ecef;
+        }
+        
+        .signal-table th {
+            background-color: #343a40;
+            color: #e9ecef;
+        }
+        
+        .table {
+            color: #e9ecef;
+        }
+        
+        .table-striped > tbody > tr:nth-of-type(odd) > * {
+            background-color: #343a40;
+            color: #e9ecef;
+        }
+        
+        .table-hover > tbody > tr:hover > * {
+            background-color: #3d4349;
+            color: #e9ecef;
+        }
+        
+        /* Loading spinner */
+        #loading {
+            padding: 30px 0;
+        }
+        
+        .spinner-border {
+            width: 3rem;
+            height: 3rem;
+        }
+        
+        /* Error message styling */
+        .error-message {
+            color: #e05260;
+            padding: 10px;
+            border-left: 4px solid #e05260;
+            background-color: rgba(220, 53, 69, 0.2);
+            margin-bottom: 15px;
+        }
+        
+        /* Alert styling */
+        .alert-info {
+            background-color: #343a40;
+            border-color: #0d6efd;
+            color: #e9ecef;
+        }
+        
+        .alert-danger {
+            background-color: rgba(220, 53, 69, 0.2);
+            border-color: #e05260;
+            color: #e9ecef;
+        }
+        
+        /* Footer styling */
+        footer {
+            background-color: #343a40 !important;
+        }
+        
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            .container {
+                padding: 0 15px;
+            }
+            
+            .chart-container {
+                height: 350px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <div class="row">
+                <div class="col-12 text-center">
+                    <h1>Stock Scanner</h1>
+                    <p class="lead">SMA 2 & SMA 12 Crossover Detection Tool</p>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="container py-4">
+        <div class="row">
+            <div class="col-lg-12">
+                <div class="card">
+                    <div class="card-header bg-primary text-white">
+                        <h3 class="card-title mb-0">Stock Analysis</h3>
+                    </div>
+                    <div class="card-body">
+                        <form id="stock-form">
+                            <div class="row mb-3">
+                                <div class="col-md-8">
+                                    <label for="stock-symbols" class="form-label">Stock Symbols (comma separated)</label>
+                                    <div class="input-group">
+                                        <input type="text" class="form-control" id="stock-symbols" placeholder="e.g. AAPL,MSFT,GOOGL">
+                                        <button type="button" class="btn btn-outline-secondary" id="example-stocks">Use Examples</button>
+                                        <button type="button" class="btn btn-outline-info" id="nasdaq-300">Nasdaq 300</button>
+                                    </div>
+                                    <div class="form-text">Enter stock symbols separated by commas (e.g., AAPL,MSFT,GOOGL)</div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label for="days" class="form-label">Historical Data (days)</label>
+                                    <input type="number" class="form-control" id="days" value="90" min="30" max="365">
+                                </div>
+                            </div>
+                            
+                            <div class="row mb-3">
+                                <div class="col-md-6">
+                                    <label for="excel-upload" class="form-label">Upload Excel File with Stock Symbols</label>
+                                    <input class="form-control" type="file" id="excel-upload" accept=".xlsx,.xls,.csv">
+                                    <div class="form-text">Excel file should have a column named 'Symbol' or 'Ticker'</div>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label">Filters</label>
+                                    <div class="d-flex flex-wrap gap-2">
+                                        <select class="form-select" id="signal-filter">
+                                            <option value="all">All Signals</option>
+                                            <option value="buy">Buy Signals Only</option>
+                                            <option value="sell">Sell Signals Only</option>
+                                            <option value="none">No Signals</option>
+                                        </select>
+                                        <select class="form-select" id="sector-filter">
+                                            <option value="all">All Sectors</option>
+                                            <option value="technology">Technology</option>
+                                            <option value="healthcare">Healthcare</option>
+                                            <option value="finance">Finance</option>
+                                            <option value="consumer">Consumer</option>
+                                            <option value="energy">Energy</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="d-grid gap-2 d-md-flex justify-content-md-end">
+                                <button type="submit" class="btn btn-primary">Analyze Stocks</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Loading indicator -->
+        <div id="loading" class="row mt-4 d-none">
+            <div class="col-12 text-center">
+                <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Loading...</span>
+                </div>
+                <p class="mt-2">Analyzing stocks, please wait...</p>
+            </div>
+        </div>
+
+        <!-- Results container -->
+        <div id="results-container" class="row mt-4 d-none">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header bg-success text-white">
+                        <h3 class="card-title mb-0">Analysis Results</h3>
+                    </div>
+                    <div class="card-body">
+                        <div class="accordion" id="results-accordion">
+                            <!-- Results will be inserted here dynamically -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Demo data notice -->
+        <div class="alert alert-info mt-4">
+            <h4 class="alert-heading">Demo Mode</h4>
+            <p>This is a standalone HTML version with demo data. For real-time stock data, the Python backend is required.</p>
+            <p>The example data shows how SMA crossovers would be displayed.</p>
+        </div>
+    </main>
+
+    <footer class="bg-light py-4 mt-4">
+        <div class="container">
+            <div class="row">
+                <div class="col-12 text-center">
+                    <p class="mb-0">Stock Scanner Web App - SMA Crossover Detection Tool</p>
+                    <p class="small text-muted">
+                        Disclaimer: This tool is for educational purposes only. Not financial advice.
+                    </p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Bootstrap Bundle with Popper -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        // Demo data for the standalone HTML version
+        const demoData = [
+            {
+                symbol: "AAPL",
+                signals: [
+                    {
+                        date: "2023-06-15",
+                        signal: "BUY",
+                        price: 185.92,
+                        SMA2: 184.65,
+                        SMA12: 184.22
+                    },
+                    {
+                        date: "2023-07-10",
+                        signal: "SELL",
+                        price: 188.61,
+                        SMA2: 189.25,
+                        SMA12: 189.78
+                    }
+                ],
+                chart: JSON.stringify({
+                    data: [
+                        {
+                            x: ["2023-06-01", "2023-06-15", "2023-07-01", "2023-07-10", "2023-07-20"],
+                            open: [180, 184, 187, 189, 186],
+                            high: [182, 186, 190, 191, 188],
+                            low: [178, 183, 185, 187, 184],
+                            close: [181, 185.92, 188, 188.61, 185],
+                            type: 'candlestick',
+                            name: 'Price'
+                        },
+                        {
+                            x: ["2023-06-01", "2023-06-15", "2023-07-01", "2023-07-10", "2023-07-20"],
+                            y: [180, 184.65, 187.5, 189.25, 185.5],
+                            type: 'scatter',
+                            mode: 'lines',
+                            name: 'SMA 2',
+                            line: {color: 'blue', width: 1.5}
+                        },
+                        {
+                            x: ["2023-06-01", "2023-06-15", "2023-07-01", "2023-07-10", "2023-07-20"],
+                            y: [179, 184.22, 186.8, 189.78, 186.2],
+                            type: 'scatter',
+                            mode: 'lines',
+                            name: 'SMA 12',
+                            line: {color: 'red', width: 1.5}
+                        }
+                    ],
+                    layout: {
+                        title: 'AAPL Stock Analysis',
+                        xaxis: {title: 'Date'},
+                        yaxis: {title: 'Price ($)'},
+                        height: 500,
+                        width: 900
+                    }
+                })
+            },
+            {
+                symbol: "MSFT",
+                signals: [
+                    {
+                        date: "2023-06-20",
+                        signal: "BUY",
+                        price: 337.20,
+                        SMA2: 335.85,
+                        SMA12: 335.40
+                    }
+                ],
+                chart: JSON.stringify({
+                    data: [
+                        {
+                            x: ["2023-06-01", "2023-06-10", "2023-06-20", "2023-07-01", "2023-07-15"],
+                            open: [330, 332, 336, 340, 342],
+                            high: [333, 335, 339, 343, 345],
+                            low: [328, 330, 334, 338, 340],
+                            close: [331, 333, 337.20, 341, 343],
+                            type: 'candlestick',
+                            name: 'Price'
+                        },
+                        {
+                            x: ["2023-06-01", "2023-06-10", "2023-06-20", "2023-07-01", "2023-07-15"],
+                            y: [330.5, 332.5, 335.85, 340.5, 342.5],
+                            type: 'scatter',
+                            mode: 'lines',
+                            name: 'SMA 2',
+                            line: {color: 'blue', width: 1.5}
+                        },
+                        {
+                            x: ["2023-06-01", "2023-06-10", "2023-06-20", "2023-07-01", "2023-07-15"],
+                            y: [329.8, 332, 335.40, 339.8, 342],
+                            type: 'scatter',
+                            mode: 'lines',
+                            name: 'SMA 12',
+                            line: {color: 'red', width: 1.5}
+                        }
+                    ],
+                    layout: {
+                        title: 'MSFT Stock Analysis',
+                        xaxis: {title: 'Date'},
+                        yaxis: {title: 'Price ($)'},
+                        height: 500,
+                        width: 900
+                    }
+                })
+            },
+            {
+                symbol: "GOOGL",
+                signals: [],
+                chart: JSON.stringify({
+                    data: [
+                        {
+                            x: ["2023-06-01", "2023-06-15", "2023-07-01", "2023-07-15", "2023-07-30"],
+                            open: [120, 122, 123, 125, 127],
+                            high: [122, 124, 125, 127, 129],
+                            low: [119, 121, 122, 124, 126],
+                            close: [121, 123, 124, 126, 128],
+                            type: 'candlestick',
+                            name: 'Price'
+                        },
+                        {
+                            x: ["2023-06-01", "2023-06-15", "2023-07-01", "2023-07-15", "2023-07-30"],
+                            y: [120.5, 122.5, 123.5, 125.5, 127.5],
+                            type: 'scatter',
+                            mode: 'lines',
+                            name: 'SMA 2',
+                            line: {color: 'blue', width: 1.5}
+                        },
+                        {
+                            x: ["2023-06-01", "2023-06-15", "2023-07-01", "2023-07-15", "2023-07-30"],
+                            y: [120.2, 122.2, 123.2, 125.2, 127.2],
+                            type: 'scatter',
+                            mode: 'lines',
+                            name: 'SMA 12',
+                            line: {color: 'red', width: 1.5}
+                        }
+                    ],
+                    layout: {
+                        title: 'GOOGL Stock Analysis',
+                        xaxis: {title: 'Date'},
+                        yaxis: {title: 'Price ($)'},
+                        height: 500,
+                        width: 900
+                    }
+                })
+            }
+        ];
+
+        // Nasdaq 300 demo symbols
+        const nasdaq300Symbols = [
+            "AAPL", "MSFT", "AMZN", "GOOGL", "META", "TSLA", "NVDA", "PYPL", "INTC", "CMCSA", 
+            "CSCO", "PEP", "ADBE", "NFLX", "AVGO", "TXN", "QCOM", "COST", "TMUS", "AMGN", 
+            "SBUX", "CHTR", "INTU", "AMAT", "ISRG", "AMD", "BKNG", "GILD", "MDLZ", "REGN"
+        ];
+        
+        // Stock sectors for demo
+        const stockSectors = {
+            "AAPL": "technology", "MSFT": "technology", "AMZN": "consumer", "GOOGL": "technology",
+            "META": "technology", "TSLA": "consumer", "NVDA": "technology", "PYPL": "finance",
+            "INTC": "technology", "CMCSA": "consumer", "CSCO": "technology", "PEP": "consumer",
+            "ADBE": "technology", "NFLX": "consumer", "AVGO": "technology", "TXN": "technology",
+            "QCOM": "technology", "COST": "consumer", "TMUS": "technology", "AMGN": "healthcare",
+            "SBUX": "consumer", "CHTR": "consumer", "INTU": "technology", "AMAT": "technology",
+            "ISRG": "healthcare", "AMD": "technology", "BKNG": "consumer", "GILD": "healthcare",
+            "MDLZ": "consumer", "REGN": "healthcare"
+        };
+        
+        // Current filter settings
+        let currentFilters = {
+            signal: 'all',
+            sector: 'all'
+        };
+        
+        $(document).ready(function() {
+            // Handle Excel file upload
+            $('#excel-upload').on('change', function(e) {
+                const file = e.target.files[0];
+                if (!file) return;
+                
+                // Check file extension
+                const fileExt = file.name.split('.').pop().toLowerCase();
+                if (!['xlsx', 'xls', 'csv'].includes(fileExt)) {
+                    showError('Please upload a valid Excel or CSV file');
+                    return;
+                }
+                
+                // Show loading indicator for file processing
+                $('#loading').removeClass('d-none');
+                
+                // In a real implementation, we would use libraries like SheetJS/xlsx
+                // For demo purposes, we'll simulate processing with a timeout
+                setTimeout(function() {
+                    // Simulate extracted symbols from Excel
+                    const extractedSymbols = ['AAPL', 'MSFT', 'GOOGL', 'AMZN', 'META'];
+                    $('#stock-symbols').val(extractedSymbols.join(','));
+                    $('#loading').addClass('d-none');
+                    showMessage('Imported ' + extractedSymbols.length + ' symbols from file');
+                }, 1000);
+            });
+            
+            // Handle Nasdaq 300 button click
+            $('#nasdaq-300').on('click', function() {
+                $('#stock-symbols').val(nasdaq300Symbols.join(','));
+                showMessage('Loaded Nasdaq top 30 stocks for demo');
+            });
+            
+            // Handle filter changes
+            $('#signal-filter, #sector-filter').on('change', function() {
+                currentFilters.signal = $('#signal-filter').val();
+                currentFilters.sector = $('#sector-filter').val();
+                
+                // Apply filters to current results if any are displayed
+                if (!$('#results-container').hasClass('d-none')) {
+                    applyFilters();
+                }
+            });
+            
+            // Handle form submission
+            $('#stock-form').on('submit', function(e) {
+                e.preventDefault();
+                
+                // Get input values
+                const symbolsInput = $('#stock-symbols').val().trim();
+                
+                // Validate input - allow empty if file was uploaded
+                if (!symbolsInput && !$('#excel-upload').val()) {
+                    showError('Please enter at least one stock symbol or upload a file');
+                    return;
+                }
+                
+                // Parse symbols
+                const symbols = symbolsInput ? symbolsInput.split(',')
+                    .map(s => s.trim().toUpperCase())
+                    .filter(s => s.length > 0) : [];
+                
+                if (symbols.length === 0 && !$('#excel-upload').val()) {
+                    showError('Please enter valid stock symbols');
+                    return;
+                }
+                
+                // Show loading indicator
+                $('#loading').removeClass('d-none');
+                $('#results-container').addClass('d-none');
+                
+                // Simulate API call with timeout
+                setTimeout(function() {
+                    displayResults(demoData);
+                }, 1500);
+            });
+            
+            // Function to display results
+            function displayResults(results) {
+                const $resultsContainer = $('#results-container');
+                const $accordion = $('#results-accordion');
+                
+                // Clear previous results
+                $accordion.empty();
+                
+                // Check if we have any results
+                if (results.length === 0) {
+                    showError('No results returned from the server');
+                    return;
+                }
+                
+                // Process each stock result
+                results.forEach(function(result, index) {
+                    const symbol = result.symbol;
+                    const signals = result.signals || [];
+                    const hasError = result.error !== undefined;
+                    const sector = stockSectors[symbol] || 'unknown';
+                    
+                    // Add sector to result for filtering
+                    result.sector = sector;
+                    
+                    // Create accordion item
+                    const $accordionItem = $(`
+                        <div class="accordion-item" data-symbol="${symbol}" data-sector="${sector}" data-signals="${signals.length}">
+                            <h2 class="accordion-header" id="heading-${symbol}">
+                                <button class="accordion-button ${index > 0 ? 'collapsed' : ''}" type="button" 
+                                        data-bs-toggle="collapse" data-bs-target="#collapse-${symbol}" 
+                                        aria-expanded="${index === 0}" aria-controls="collapse-${symbol}">
+                                    <strong>${symbol}</strong> 
+                                    <span class="ms-2 badge ${signals.length > 0 ? 'bg-primary' : 'bg-secondary'}">
+                                        ${signals.length} signal${signals.length !== 1 ? 's' : ''}
+                                    </span>
+                                    <span class="ms-2 badge bg-info">${sector}</span>
+                                </button>
+                            </h2>
+                            <div id="collapse-${symbol}" class="accordion-collapse collapse ${index === 0 ? 'show' : ''}" 
+                                aria-labelledby="heading-${symbol}" data-bs-parent="#results-accordion">
+                                <div class="accordion-body">
+                                    ${hasError ? `<div class="error-message">${result.error}</div>` : ''}
+                                    ${renderStockContent(result)}
+                                </div>
+                            </div>
+                        </div>
+                    `);
+                    
+                    $accordion.append($accordionItem);
+                });
+                
+                // Show results container
+                $resultsContainer.removeClass('d-none');
+                $('#loading').addClass('d-none');
+                
+                // Apply any active filters
+                applyFilters();
+                
+                // Initialize charts if any
+                results.forEach(function(result) {
+                    if (result.chart) {
+                        try {
+                            const chartData = JSON.parse(result.chart);
+                            Plotly.newPlot(`chart-${result.symbol}`, chartData.data, chartData.layout);
+                        } catch (e) {
+                            console.error('Error rendering chart:', e);
+                        }
+                    }
+                });
+            }
+            
+            // Function to render stock content
+            function renderStockContent(result) {
+                const symbol = result.symbol;
+                const signals = result.signals || [];
+                
+                if (result.error) {
+                    return `<p>Unable to analyze ${symbol}: ${result.error}</p>`;
+                }
+                
+                let content = '';
+                
+                // Add chart if available
+                if (result.chart) {
+                    content += `<div id="chart-${symbol}" class="chart-container"></div>`;
+                }
+                
+                // Add signals table if we have signals
+                if (signals.length > 0) {
+                    content += `
+                        <h4>SMA Crossover Signals</h4>
+                        <div class="table-responsive">
+                            <table class="table table-striped table-hover signal-table">
+                                <thead>
+                                    <tr>
+                                        <th>Date</th>
+                                        <th>Signal</th>
+                                        <th>Price</th>
+                                        <th>SMA2</th>
+                                        <th>SMA12</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                    `;
+                    
+                    signals.forEach(function(signal) {
+                        const signalClass = signal.signal === 'BUY' ? 'signal-buy' : 'signal-sell';
+                        
+                        content += `
+                            <tr>
+                                <td>${signal.date}</td>
+                                <td class="${signalClass}">${signal.signal}</td>
+                                <td>$${signal.price}</td>
+                                <td>$${signal.SMA2}</td>
+                                <td>$${signal.SMA12}</td>
+                            </tr>
+                        `;
+                    });
+                    
+                    content += `
+                                </tbody>
+                            </table>
+                        </div>
+                    `;
+                } else {
+                    content += `<p>No SMA crossover signals detected for ${symbol} in the selected time period.</p>`;
+                }
+                
+                return content;
+            }
+            
+            // Function to apply filters to results
+            function applyFilters() {
+                const signalFilter = currentFilters.signal;
+                const sectorFilter = currentFilters.sector;
+                
+                $('.accordion-item').each(function() {
+                    const $item = $(this);
+                    const signalCount = parseInt($item.data('signals'));
+                    const sector = $item.data('sector');
+                    
+                    let showItem = true;
+                    
+                    // Apply signal filter
+                    if (signalFilter === 'buy') {
+                        // Check if any buy signals exist (simplified for demo)
+                        showItem = $item.find('.signal-buy').length > 0;
+                    } else if (signalFilter === 'sell') {
+                        // Check if any sell signals exist (simplified for demo)
+                        showItem = $item.find('.signal-sell').length > 0;
+                    } else if (signalFilter === 'none') {
+                        showItem = signalCount === 0;
+                    }
+                    
+                    // Apply sector filter
+                    if (showItem && sectorFilter !== 'all') {
+                        showItem = sector === sectorFilter;
+                    }
+                    
+                    // Show or hide based on filters
+                    $item.toggle(showItem);
+                });
+                
+                // Show message if no results match filters
+                if ($('.accordion-item:visible').length === 0) {
+                    if ($('#no-results-message').length === 0) {
+                        $('#results-accordion').append(
+                            '<div id="no-results-message" class="alert alert-warning mt-3">No stocks match the selected filters</div>'
+                        );
+                    }
+                } else {
+                    $('#no-results-message').remove();
+                }
+            }
+            
+            // Function to show error message
+            function showError(message) {
+                $('#loading').addClass('d-none');
+                
+                const errorHtml = `
+                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                        ${message}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                `;
+                
+                // Insert at the top of the main container
+                $(errorHtml).insertAfter('#stock-form');
+                
+                // Auto-dismiss after 5 seconds
+                setTimeout(function() {
+                    $('.alert-danger').alert('close');
+                }, 5000);
+            }
+            
+            // Function to show success/info message
+            function showMessage(message) {
+                const messageHtml = `
+                    <div class="alert alert-info alert-dismissible fade show" role="alert">
+                        ${message}
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                `;
+                
+                // Insert at the top of the main container
+                $(messageHtml).insertAfter('#stock-form');
+                
+                // Auto-dismiss after 5 seconds
+                setTimeout(function() {
+                    $('.alert-info').alert('close');
+                }, 5000);
+            }
+            
+            // Example stocks button
+            $('#example-stocks').on('click', function() {
+                $('#stock-symbols').val('AAPL,MSFT,GOOGL');
+            });
+        });
+    </script>
+</body>
+</html>
